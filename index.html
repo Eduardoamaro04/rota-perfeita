@@ -1,0 +1,798 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Rota Perfeita | Torre de Controle, Inspeção IA &amp; CarPlay</title>
+  <meta name="description" content="Sistema Rota Perfeita com Google Maps em Tempo Real no Brasil, Inspeção Preditiva IA de Peças do Caminhão e Multimídia CarPlay." />
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@500;600&family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap" rel="stylesheet" />
+  <link rel="stylesheet" href="style.css" />
+  <script src="script.js" defer></script>
+</head>
+<body>
+  <div class="app-shell">
+    <!-- Barra Lateral de Navegação (Icon Rail) -->
+    <aside class="nav-rail" aria-label="Navegação principal">
+      <button type="button" class="rail-brand" onclick="switchMainView('tower')" title="Rota Perfeita — Dashboard">
+        <span data-icon="route-logo" data-size="24"></span>
+      </button>
+
+      <nav class="rail-nav" aria-label="Módulos do sistema">
+        <button id="tabTowerBtn" type="button" class="rail-btn active" onclick="switchMainView('tower')" title="Dashboard &amp; Mapa ao Vivo">
+          <span data-icon="home" data-size="20"></span>
+        </button>
+        <button id="tabInspectorBtn" type="button" class="rail-btn" onclick="switchMainView('inspector')" title="Inspeção IA de Peças">
+          <span data-icon="cpu" data-size="20"></span>
+          <span id="partAlertBadge" class="rail-dot hidden" aria-label="Alerta de peça"></span>
+        </button>
+        <button id="tabDriverBtn" type="button" class="rail-btn" onclick="switchMainView('driver')" title="Multimídia CarPlay">
+          <span data-icon="navigation" data-size="20"></span>
+          <span id="driverAlertBadge" class="rail-dot hidden" aria-label="Alerta da cabine"></span>
+        </button>
+        <button id="railRouteBtn" type="button" class="rail-btn" onclick="toggleRoutePlanner()" title="Calcular Rota Customizada">
+          <span data-icon="compass" data-size="20"></span>
+        </button>
+      </nav>
+
+      <div class="rail-footer">
+        <button type="button" class="rail-btn" onclick="toggleGoogleApiDrawer()" title="Configurar Google Routes API Key">
+          <span data-icon="key" data-size="18"></span>
+        </button>
+        <button id="btnThemeToggle" type="button" class="rail-btn" onclick="toggleDayNightTheme()" title="Alternar Modo Claro / Escuro">
+          <span id="themeIconSlot" data-icon="sun" data-size="18"></span>
+          <span id="themeBtnLabel" class="sr-only">Modo Sol</span>
+        </button>
+      </div>
+    </aside>
+
+    <!-- Conteúdo Principal -->
+    <div class="app-body">
+      <!-- Cabeçalho Superior Compacto -->
+      <header class="top-bar">
+        <div class="top-bar-left">
+          <h1 id="headerViewTitle">Dashboard</h1>
+          <div class="live-status-pill" title="Telemetria Satélite LEO + Google Maps Live Traffic">
+            <span class="live-signal-icon" data-icon="radio" data-size="15"></span>
+            <span>Frota Ativa</span>
+            <span class="pill-sep">·</span>
+            <span id="latencyReadout" class="mono-num">142 ms</span>
+          </div>
+        </div>
+
+        <div class="top-bar-right">
+          <button id="simRiskBtn" type="button" class="btn btn-accent-outline" onclick="simulateRiskEvent()">
+            <span data-icon="shield-alert" data-size="15"></span>
+            <span id="simRiskLabel">Simular Risco IA</span>
+          </button>
+
+          <div class="datetime-pill mono-num">
+            <span id="topClockTime">20:14</span>
+            <span class="datetime-divider"></span>
+            <span data-icon="calendar" data-size="14" class="text-muted"></span>
+            <span id="topClockDate">27 Nov</span>
+          </div>
+
+          <div class="operator-pill">
+            <div class="operator-avatar" aria-hidden="true">RP</div>
+            <div class="operator-meta">
+              <strong>Rota Perfeita</strong>
+              <span id="apiEngineStatus">Torre IA · LEO 5G</span>
+            </div>
+          </div>
+        </div>
+      </header>
+
+      <!-- Gaveta Opcional de Chave Google Routes API v2 -->
+      <div id="googleApiDrawer" class="api-drawer hidden">
+        <div class="api-drawer-info">
+          <strong>Google Routes API v2 (Opcional)</strong>
+          <p class="text-muted">
+            Tiles ao vivo com trânsito em português já ativos. Informe uma chave <code>AIza...</code> para roteamento via <code>routes.googleapis.com</code>.
+          </p>
+        </div>
+        <div class="api-drawer-actions">
+          <input id="gmapsKeyInput" type="password" class="input-field" placeholder="Google API Key (AIza...)" />
+          <button type="button" class="btn btn-primary" onclick="applyGoogleMapsKey()">Salvar</button>
+          <button type="button" class="btn btn-ghost" onclick="toggleGoogleApiDrawer()">Fechar</button>
+        </div>
+      </div>
+
+      <!-- Área Principal das Views -->
+      <main class="workspace">
+        <!-- ==================== MÓDULO 1: DASHBOARD TORRE DE CONTROLE (3 COLUNAS) ==================== -->
+        <section id="viewTower" aria-label="Torre de Controle" class="dashboard-grid">
+          <!-- COLUNA ESQUERDA: LISTA DE RASTREAMENTO -->
+          <div class="card tracking-col">
+            <div class="card-head">
+              <h2>Lista de Rastreamento</h2>
+              <button id="trackingFilterBtn" type="button" class="icon-btn" onclick="cycleTrackingFilter()" title="Filtrar frota por status">
+                <span data-icon="filter" data-size="15"></span>
+              </button>
+            </div>
+
+            <div class="search-box">
+              <span data-icon="search" data-size="15" class="search-icon"></span>
+              <input id="trackingSearchInput" type="search" class="search-input" placeholder="Buscar CAM, motorista ou rota..." oninput="renderTrackingList()" />
+              <span id="trackingFilterTag" class="filter-chip hidden"></span>
+            </div>
+
+            <div id="trackingListContainer" class="tracking-list" role="list"></div>
+          </div>
+
+          <!-- COLUNA CENTRAL: MAPA + STATUS DA FROTA + ALERTA -->
+          <div class="center-col">
+            <!-- Card do Mapa -->
+            <div class="card map-card">
+              <div class="card-head map-card-head">
+                <div class="map-head-title">
+                  <h2>Todas as Entregas Ativas</h2>
+                  <span id="gmapCardEta" class="map-eta-pill mono-num">5 h 18 min (439 km)</span>
+                </div>
+                <div class="map-head-actions">
+                  <button id="btnTogglePlanner" type="button" class="chip-btn" onclick="toggleRoutePlanner()">
+                    <span data-icon="compass" data-size="14"></span>
+                    <span>Rota</span>
+                  </button>
+                  <button id="chipTraffic" type="button" class="chip-btn active" onclick="toggleGoogleTrafficLayer()">Trânsito</button>
+                  <button id="chipTerrain" type="button" class="chip-btn" onclick="setTowerMapMode('terrain')">Relevo</button>
+                  <button id="chipFollowTower" type="button" class="chip-btn" onclick="toggleFollowOnTower()">Seguir CAM-01</button>
+                  <button type="button" class="chip-btn" onclick="fitBrazilView()">Brasil</button>
+                </div>
+              </div>
+
+              <!-- Barra Opcional de Cálculo de Rota Customizada -->
+              <div id="routePlannerBar" class="route-planner-bar hidden">
+                <select id="routeOriginSelect" class="select-compact" aria-label="Origem">
+                  <option value="-23.5505,-46.6333|São Paulo, SP" selected>São Paulo, SP</option>
+                  <option value="-16.6869,-49.2648|Goiânia, GO">Goiânia, GO</option>
+                  <option value="-25.4284,-49.2733|Curitiba, PR">Curitiba, PR</option>
+                  <option value="-15.6014,-56.0979|Cuiabá, MT">Cuiabá, MT</option>
+                  <option value="-12.9714,-38.5014|Salvador, BA">Salvador, BA</option>
+                  <option value="-30.0346,-51.2177|Porto Alegre, RS">Porto Alegre, RS</option>
+                </select>
+                <span class="text-muted">→</span>
+                <select id="routeDestSelect" class="select-compact" aria-label="Destino">
+                  <option value="-22.9068,-43.1729|Rio de Janeiro, RJ" selected>Rio de Janeiro, RJ</option>
+                  <option value="-23.9608,-46.3336|Porto de Santos, SP">Porto de Santos, SP</option>
+                  <option value="-19.9167,-43.9345|Belo Horizonte, MG">Belo Horizonte, MG</option>
+                  <option value="-8.0476,-34.8770|Recife, PE">Recife, PE</option>
+                  <option value="-23.5505,-46.6333|São Paulo, SP">São Paulo, SP</option>
+                  <option value="-15.7975,-47.8919|Brasília, DF">Brasília, DF</option>
+                </select>
+                <button type="button" class="btn btn-primary btn-sm" onclick="calculateCustomRealRoute()">Traçar</button>
+                <span id="gmapCardVia" class="planner-via-text">Via BR-116 (Dutra) · R$ 4,88/km</span>
+              </div>
+
+              <!-- Viewport do Mapa -->
+              <div id="towerGmapViewport" class="gmap-viewport" aria-label="Mapa em tempo real do Brasil">
+                <div id="towerGmapStage" class="gmap-stage">
+                  <canvas id="towerVectorCanvas" class="gmap-vector-canvas"></canvas>
+                  <div id="towerTilesContainer" class="gmap-tiles-layer"></div>
+                  <svg id="towerOverlaySvg" class="gmap-overlay-svg"></svg>
+                </div>
+
+                <!-- Card Flutuante Compacto de ETA do Caminhão Selecionado -->
+                <div id="mapSelectedTooltip" class="map-float-card">
+                  <div class="map-float-head">
+                    <span id="mapFloatEta" class="mono-num">Chegada: 21:40</span>
+                    <span id="twinBadge" class="status-pill pill-emerald">Saúde 98%</span>
+                  </div>
+                  <strong id="twinRoute">São Paulo → Rio de Janeiro · Seu Carlos Silva</strong>
+                  <p id="twinAiNote" class="map-float-note">IA GOAT: Reduzir p/ 70 km/h na subida (+4% diesel)</p>
+                </div>
+
+                <!-- Controles Verticais Direitos Estilo Dashboard -->
+                <div class="map-ctrl-stack">
+                  <button type="button" class="map-ctrl-btn" onclick="focusSelectedTruckOnMap()" title="Centralizar no caminhão">
+                    <span data-icon="crosshair" data-size="16"></span>
+                  </button>
+                  <button id="btnSatSquare" type="button" class="map-ctrl-btn" onclick="toggleTowerSatellite()" title="Alternar Satélite / Mapa">
+                    <span data-icon="layers" data-size="16"></span>
+                    <span id="satSquareLabel" class="sr-only">Satélite</span>
+                  </button>
+                  <button type="button" class="map-ctrl-btn" onclick="zoomTowerMap(1)" title="Aproximar">
+                    <span data-icon="plus" data-size="16"></span>
+                  </button>
+                  <button type="button" class="map-ctrl-btn" onclick="zoomTowerMap(-1)" title="Afastar">
+                    <span data-icon="minus" data-size="16"></span>
+                  </button>
+                </div>
+
+                <!-- Barra Inferior Compacta do Mapa -->
+                <div class="map-bottom-bar">
+                  <div class="map-bottom-left">
+                    <button id="btnLayerHubs" type="button" class="map-mini-chip active" onclick="toggleTowerLayer('hubs')">Hubs</button>
+                    <button id="btnLayerRisk" type="button" class="map-mini-chip" onclick="toggleTowerLayer('risk')">Zona Risco 22h</button>
+                    <button type="button" class="map-mini-chip" onclick="toggleSimulationSpeed()">
+                      <span id="simSpeedText">1x Real</span>
+                    </button>
+                  </div>
+                  <div class="map-attrib">Google Maps Live · Trânsito</div>
+                </div>
+              </div>
+            </div>
+
+            <!-- Card Status da Frota + Telemetria do Veículo Selecionado -->
+            <div class="card fleet-status-card">
+              <div class="fleet-status-grid">
+                <div class="fleet-rows-col">
+                  <div class="card-head compact-head">
+                    <h2>Status da Frota</h2>
+                    <span id="backhaulTag" class="status-pill pill-amber">1 Match IA</span>
+                  </div>
+
+                  <div class="fleet-stat-list">
+                    <button type="button" class="fleet-stat-row" onclick="setTrackingFilter('optimal')">
+                      <span class="fleet-row-left">
+                        <span data-icon="truck" data-size="16" class="text-accent"></span>
+                        <span>Veículos em Rota</span>
+                      </span>
+                      <span class="fleet-row-right">
+                        <strong id="fleetCountActive" class="mono-num">5</strong>
+                        <span data-icon="chevron-right" data-size="14" class="text-muted"></span>
+                      </span>
+                    </button>
+
+                    <div class="fleet-stat-row-action">
+                      <button type="button" class="fleet-stat-row" onclick="selectTruck('CAM-04'); focusSelectedTruckOnMap();">
+                        <span class="fleet-row-left">
+                          <span data-icon="repeat" data-size="16" class="text-amber"></span>
+                          <span>Retorno Vazio (CAM-04 · BR-050)</span>
+                        </span>
+                        <span class="fleet-row-right">
+                          <strong id="fleetCountEmpty" class="mono-num">1</strong>
+                          <span data-icon="chevron-right" data-size="14" class="text-muted"></span>
+                        </span>
+                      </button>
+                      <button id="btnMatchBackhaul" type="button" class="btn-inline-action" onclick="allocateReturnFreight()">
+                        Alocar 18t (+R$ 6.400)
+                      </button>
+                    </div>
+
+                    <div class="fleet-stat-row-action">
+                      <button type="button" class="fleet-stat-row" onclick="selectTruck('CAM-12'); focusSelectedTruckOnMap();">
+                        <span class="fleet-row-left">
+                          <span data-icon="git-fork" data-size="16" class="text-sky"></span>
+                          <span>Hubs &amp; Baldeação VUC (Resende / SP)</span>
+                        </span>
+                        <span class="fleet-row-right">
+                          <strong id="fleetCountHub" class="mono-num">2</strong>
+                          <span data-icon="chevron-right" data-size="14" class="text-muted"></span>
+                        </span>
+                      </button>
+                      <button id="btnAuthorizeVuc" type="button" class="btn-inline-action btn-inline-sky" onclick="authorizeVucTransshipment()">
+                        Autorizar 3 VUCs
+                      </button>
+                    </div>
+                  </div>
+                </div>
+
+                <!-- Telemetria Rápida do Caminhão Selecionado -->
+                <div class="selected-telemetry-box">
+                  <div class="telemetry-head">
+                    <strong id="telemetryTruckLabel">CAM-01 · Telemetria OBD-II</strong>
+                    <div class="telemetry-quick-links">
+                      <button type="button" class="link-pill" onclick="switchMainView('inspector')">Peças IA</button>
+                      <button type="button" class="link-pill link-pill-accent" onclick="switchMainView('driver')">CarPlay</button>
+                    </div>
+                  </div>
+                  <dl class="telemetry-metrics">
+                    <div>
+                      <dt>Custo / km</dt>
+                      <dd id="twinCostKm" class="mono-num text-emerald">R$ 4,88/km</dd>
+                    </div>
+                    <div>
+                      <dt>Consumo</dt>
+                      <dd id="twinKmL" class="mono-num">2,42 km/L</dd>
+                    </div>
+                    <div>
+                      <dt>Peso PBTC</dt>
+                      <dd id="twinWeight" class="mono-num">28,4 t</dd>
+                    </div>
+                    <div>
+                      <dt>Link LEO</dt>
+                      <dd id="twinLink" class="text-sky">Starlink + 5G</dd>
+                    </div>
+                  </dl>
+                </div>
+              </div>
+            </div>
+
+            <!-- Barra Inferior de Alerta Dinâmico (estilo "Traffic Jam on I-90 | +51 min Delay") -->
+            <div id="liveAlertBanner" class="alert-strip" role="status">
+              <div class="alert-strip-left">
+                <span class="alert-triangle" data-icon="alert-triangle" data-size="18"></span>
+                <span id="liveAlertTitle">Monitoramento BR-116 ativo · Sem bloqueios na serra (Trânsito livre)</span>
+              </div>
+              <span id="liveAlertBadge" class="alert-strip-right mono-num">Risco 18 / 100</span>
+            </div>
+          </div>
+
+          <!-- COLUNA DIREITA: RESUMO DE HOJE + EFICIÊNCIA + CUSTOS -->
+          <div class="right-col">
+            <!-- Resumo de Hoje -->
+            <div class="card">
+              <div class="card-head compact-head">
+                <h2>Resumo de Hoje</h2>
+              </div>
+              <div class="overview-split">
+                <div class="overview-group">
+                  <h3>Operação</h3>
+                  <dl class="kv-mini">
+                    <div><dt>Entregas Ativas</dt><dd class="mono-num">8</dd></div>
+                    <div><dt>Hubs Sync</dt><dd class="mono-num">2</dd></div>
+                    <div><dt>Rotas IA</dt><dd class="mono-num">8</dd></div>
+                    <div><dt>Motoristas</dt><dd class="mono-num">8</dd></div>
+                  </dl>
+                </div>
+                <div class="overview-divider"></div>
+                <div class="overview-group">
+                  <h3>Performance</h3>
+                  <dl class="kv-mini">
+                    <div><dt>Retorno</dt><dd id="kpiBackhaul" class="mono-num text-accent">88,4%</dd></div>
+                    <div><dt>No Prazo</dt><dd class="mono-num">94%</dd></div>
+                    <div><dt>Score Risco</dt><dd id="kpiRisk" class="mono-num text-emerald">18/100</dd></div>
+                    <div><dt>Saúde Frota</dt><dd class="mono-num">97%</dd></div>
+                  </dl>
+                </div>
+              </div>
+              <p id="kpiBackhaulSub" class="overview-footnote">1 carreta vazia na BR-050 (CAM-04)</p>
+              <p id="kpiRiskSub" class="sr-only">Trânsito Google ao vivo sincronizado</p>
+            </div>
+
+            <!-- Eficiência de Rota (Gráfico SVG Curvo Dual-Line) -->
+            <div class="card efficiency-card">
+              <div class="card-head compact-head">
+                <h2>Eficiência de Rota</h2>
+                <span data-icon="activity" data-size="15" class="text-muted"></span>
+              </div>
+              <div class="efficiency-subhead">
+                <span class="text-muted">Score de Otimização IA</span>
+                <span id="efficiencyGainLabel" class="mono-num text-accent">+18,8% economia</span>
+              </div>
+              <svg viewBox="0 0 260 96" class="efficiency-svg" role="img" aria-label="Gráfico de eficiência de rota desta semana versus semana passada">
+                <defs>
+                  <linearGradient id="effAreaGrad" x1="0" y1="0" x2="0" y2="1">
+                    <stop offset="0%" stop-color="#f97316" stop-opacity="0.28" />
+                    <stop offset="100%" stop-color="#f97316" stop-opacity="0" />
+                  </linearGradient>
+                </defs>
+                <!-- Semana Passada -->
+                <path d="M8,76 C36,68 54,56 80,66 C106,76 128,46 156,52 C184,58 206,68 252,44" fill="none" stroke="#4b5262" stroke-width="2" stroke-linecap="round" />
+                <circle cx="80" cy="66" r="3" fill="#4b5262" />
+                <circle cx="156" cy="52" r="3" fill="#4b5262" />
+                <circle cx="252" cy="44" r="3" fill="#4b5262" />
+                <!-- Esta Semana (Laranja) -->
+                <path d="M8,62 C36,42 54,38 80,44 C106,50 128,24 156,22 C184,20 206,36 252,18 L252,92 L8,92 Z" fill="url(#effAreaGrad)" />
+                <path d="M8,62 C36,42 54,38 80,44 C106,50 128,24 156,22 C184,20 206,36 252,18" fill="none" stroke="#f97316" stroke-width="2.5" stroke-linecap="round" />
+                <circle cx="156" cy="22" r="3.5" fill="#17191d" stroke="#f97316" stroke-width="2" />
+                <circle cx="252" cy="18" r="3.5" fill="#f97316" />
+              </svg>
+              <div class="chart-legend">
+                <span><i class="legend-sq legend-sq-accent"></i>Esta Semana</span>
+                <span><i class="legend-sq legend-sq-muted"></i>Semana Passada</span>
+              </div>
+            </div>
+
+            <!-- Custos Diários -->
+            <div class="card costs-card">
+              <div class="card-head compact-head">
+                <h2>Custos Operacionais</h2>
+                <span data-icon="fuel" data-size="15" class="text-muted"></span>
+              </div>
+              <dl class="cost-rows">
+                <div class="cost-row">
+                  <dt>Custo Médio / km</dt>
+                  <dd id="kpiCostKm" class="mono-num">R$ 4,82/km</dd>
+                </div>
+                <div class="cost-row">
+                  <dt>Custo Operacional (Dia)</dt>
+                  <dd class="mono-num">R$ 18.420</dd>
+                </div>
+                <div class="cost-row">
+                  <dt>Economia IA (30d)</dt>
+                  <dd id="kpiSavings" class="mono-num text-emerald">R$ 418.400</dd>
+                </div>
+                <div class="cost-row">
+                  <dt>Combustível Diesel</dt>
+                  <dd class="mono-num">R$ 6.950</dd>
+                </div>
+                <div class="cost-row">
+                  <dt>Projeção Semanal</dt>
+                  <dd class="mono-num">R$ 126.800</dd>
+                </div>
+              </dl>
+            </div>
+          </div>
+        </section>
+
+        <!-- ==================== MÓDULO 2: INSPEÇÃO IA DE COMPONENTES DO CAMINHÃO ==================== -->
+        <section id="viewInspector" aria-label="Módulo de Integridade das Peças por IA" class="stack-lg hidden">
+          <div class="card inspector-topbar">
+            <div>
+              <h2 id="inspectorHeaderTitle">Gêmeo Digital de Peças · CAM-01 (Carreta 6 Eixos)</h2>
+              <p class="text-muted">Selecione os pontos de 1 a 8 no diagrama ou na lista lateral para inspecionar a integridade preditiva</p>
+            </div>
+            <button id="btnSimPartWear" type="button" class="btn btn-primary" onclick="simulatePartAnomaly()">
+              <span data-icon="wrench" data-size="15"></span>
+              <span id="simPartLabel">Simular Desgaste em Peça</span>
+            </button>
+          </div>
+
+          <div class="inspector-grid">
+            <div class="card">
+              <div class="card-head">
+                <h3>Subsistemas (8)</h3>
+                <span id="overallHealthBadge" class="status-pill pill-emerald">Integridade 97%</span>
+              </div>
+              <div id="partsListContainer" class="parts-list"></div>
+            </div>
+
+            <div class="blueprint-stage">
+              <div class="blueprint-meta mono-num">
+                <span>SCAN CAN-BUS: 10 Hz</span>
+                <span>DIGITAL TWIN v4.2</span>
+              </div>
+
+              <svg id="truckBlueprintSvg" viewBox="0 0 380 540" class="blueprint-svg" role="img" aria-label="Diagrama de raio-x dos componentes do caminhão">
+                <circle cx="190" cy="270" r="172" fill="none" stroke="#2c313c" stroke-width="1.2" stroke-dasharray="6 6" />
+                <circle cx="190" cy="270" r="136" fill="none" stroke="#252932" stroke-width="1" />
+                <line x1="18" y1="270" x2="362" y2="270" stroke="#232730" stroke-width="1" />
+                <line x1="190" y1="30" x2="190" y2="510" stroke="#232730" stroke-width="1" />
+
+                <rect x="166" y="65" width="8" height="425" fill="#1e222b" stroke="#4b5262" stroke-width="1" />
+                <rect x="206" y="65" width="8" height="425" fill="#1e222b" stroke="#4b5262" stroke-width="1" />
+                <rect x="122" y="210" width="136" height="285" rx="10" fill="#14171c" fill-opacity="0.92" stroke="#f97316" stroke-width="1.8" />
+                <line x1="134" y1="230" x2="246" y2="230" stroke="#2d323e" stroke-width="1.2" />
+                <line x1="134" y1="475" x2="246" y2="475" stroke="#10b981" stroke-width="2" />
+
+                <path d="M132,196 L132,88 Q132,52 190,52 Q248,52 248,88 L248,196 Z" fill="#1a1d24" stroke="#f97316" stroke-width="2.2" />
+                <path d="M144,92 Q190,76 236,92 L230,114 L150,114 Z" fill="#f97316" fill-opacity="0.22" stroke="#fb923c" stroke-width="1.2" />
+
+                <g fill="#1c2028" stroke="#646d7e" stroke-width="1.5">
+                  <rect x="114" y="96" width="14" height="32" rx="3" />
+                  <rect x="252" y="96" width="14" height="32" rx="3" />
+                  <rect x="112" y="152" width="16" height="30" rx="3" />
+                  <rect x="252" y="152" width="16" height="30" rx="3" />
+                  <rect x="112" y="186" width="16" height="30" rx="3" />
+                  <rect x="252" y="186" width="16" height="30" rx="3" />
+                  <rect x="108" y="382" width="14" height="28" rx="3" />
+                  <rect x="258" y="382" width="14" height="28" rx="3" />
+                  <rect id="svgBrakeWheelHighlight" x="258" y="416" width="14" height="28" rx="3" />
+                  <rect x="108" y="416" width="14" height="28" rx="3" />
+                  <rect x="108" y="450" width="14" height="28" rx="3" />
+                  <rect x="258" y="450" width="14" height="28" rx="3" />
+                </g>
+
+                <rect x="118" y="129" width="12" height="21" rx="2" fill="#065f46" stroke="#34d399" stroke-width="1.4" />
+                <rect x="250" y="129" width="12" height="21" rx="2" fill="#065f46" stroke="#34d399" stroke-width="1.4" />
+                <rect x="170" y="72" width="40" height="38" rx="5" fill="#231a12" stroke="#f97316" stroke-width="1.6" />
+                <rect x="174" y="114" width="32" height="30" rx="4" fill="#1e232c" stroke="#94a3b8" stroke-width="1.4" />
+                <circle cx="190" cy="202" r="14" fill="#1e222b" stroke="#fb923c" stroke-width="1.8" />
+
+                <g class="comp-hotspot" onclick="selectPart('engine')"><circle cx="190" cy="90" r="11" fill="#10b981" stroke="#0d0f12" stroke-width="2" /><text x="190" y="94" text-anchor="middle" fill="#052e16" font-size="11" font-weight="800">1</text></g>
+                <g class="comp-hotspot" onclick="selectPart('gearbox')"><circle cx="190" cy="129" r="11" fill="#10b981" stroke="#0d0f12" stroke-width="2" /><text x="190" y="133" text-anchor="middle" fill="#052e16" font-size="11" font-weight="800">2</text></g>
+                <g class="comp-hotspot" onclick="selectPart('tanks')"><circle cx="124" cy="139" r="11" fill="#10b981" stroke="#0d0f12" stroke-width="2" /><text x="124" y="143" text-anchor="middle" fill="#052e16" font-size="11" font-weight="800">3</text></g>
+                <g class="comp-hotspot" onclick="selectPart('starlink')"><circle cx="228" cy="148" r="11" fill="#10b981" stroke="#0d0f12" stroke-width="2" /><text x="228" y="152" text-anchor="middle" fill="#052e16" font-size="11" font-weight="800">4</text></g>
+                <g class="comp-hotspot" onclick="selectPart('coupling')"><circle cx="190" cy="202" r="11" fill="#10b981" stroke="#0d0f12" stroke-width="2" /><text x="190" y="206" text-anchor="middle" fill="#052e16" font-size="11" font-weight="800">5</text></g>
+                <g class="comp-hotspot" onclick="selectPart('battery')"><circle cx="154" cy="168" r="11" fill="#10b981" stroke="#0d0f12" stroke-width="2" /><text x="154" y="172" text-anchor="middle" fill="#052e16" font-size="11" font-weight="800">6</text></g>
+                <g class="comp-hotspot" onclick="selectPart('brakes')"><circle id="hotspotBrakesCircle" cx="264" cy="430" r="11" fill="#10b981" stroke="#0d0f12" stroke-width="2" /><text x="264" y="434" text-anchor="middle" fill="#052e16" font-size="11" font-weight="800">7</text></g>
+                <g class="comp-hotspot" onclick="selectPart('tires')"><circle cx="115" cy="396" r="11" fill="#10b981" stroke="#0d0f12" stroke-width="2" /><text x="115" y="400" text-anchor="middle" fill="#052e16" font-size="11" font-weight="800">8</text></g>
+              </svg>
+            </div>
+
+            <div class="card stack-md">
+              <div class="card-head">
+                <div>
+                  <h3 id="partDetailTitle">1. Motor Turbo-Diesel &amp; Bicos Injetores</h3>
+                  <p id="partDetailCode" class="text-muted">Protocolo SAE J1939 · Leitura a cada 100 ms</p>
+                </div>
+                <span id="partDetailBadge" class="status-pill pill-emerald">98% Íntegro</span>
+              </div>
+
+              <div>
+                <div class="health-header">
+                  <span>Integridade Estrutural IA</span>
+                  <span id="partDetailPct" class="mono-num text-emerald">98%</span>
+                </div>
+                <div class="health-bar-track">
+                  <div id="partDetailBar" class="health-bar-fill" style="width:98%;background:#10b981"></div>
+                </div>
+              </div>
+
+              <dl class="metrics-2col">
+                <div>
+                  <dt>Temperatura / Leitura</dt>
+                  <dd id="partMetric1" class="mono-num">91 °C (Óleo normal)</dd>
+                </div>
+                <div>
+                  <dt>Pressão / Tensão</dt>
+                  <dd id="partMetric2" class="mono-num">2,1 bar (Turbo OK)</dd>
+                </div>
+                <div>
+                  <dt>Vibração / Desgaste</dt>
+                  <dd id="partMetric3" class="mono-num">0,14 g (Estável)</dd>
+                </div>
+                <div>
+                  <dt>Vida Útil Estimada</dt>
+                  <dd id="partMetric4" class="mono-num text-accent">14.200 km p/ revisão</dd>
+                </div>
+              </dl>
+
+              <div class="verdict-box">
+                <strong class="text-accent">Parecer Preditivo IA GOAT</strong>
+                <p id="partAiVerdict">Queima equilibrada nos 6 cilindros. Sem risco de falha mecânica.</p>
+              </div>
+
+              <button type="button" class="btn btn-primary btn-full" onclick="schedulePreventiveOrder()">
+                <span data-icon="check-circle" data-size="16"></span>
+                <span>Agendar Check-up Preventivo no Próximo Hub</span>
+              </button>
+            </div>
+          </div>
+        </section>
+
+        <!-- ==================== MÓDULO 3: MULTIMÍDIA CARPLAY ==================== -->
+        <section id="viewDriver" aria-label="Central Multimídia CarPlay da Cabine" class="hidden">
+          <div class="carplay-shell">
+            <aside class="carplay-dock" aria-label="Barra lateral CarPlay">
+              <div class="cp-status-stack">
+                <p id="cpClock" class="cp-clock mono-num">20:14</p>
+                <p class="cp-signal">5G·LEO</p>
+              </div>
+
+              <div class="cp-app-icons">
+                <button id="cpBtnSplit" type="button" class="cp-icon-btn active" onclick="switchCarPlayApp('split')" title="Painel CarPlay">
+                  <span data-icon="layout" data-size="20"></span>
+                  <span>Painel</span>
+                </button>
+                <button id="cpBtnMap" type="button" class="cp-icon-btn" onclick="switchCarPlayApp('map')" title="Mapa Tela Cheia">
+                  <span data-icon="compass" data-size="20"></span>
+                  <span>Mapa</span>
+                </button>
+                <button id="cpBtnCam" type="button" class="cp-icon-btn" onclick="switchCarPlayApp('cam')" title="Câmeras RotaCAM">
+                  <span data-icon="video" data-size="20"></span>
+                  <span>Câmeras</span>
+                </button>
+                <button id="cpBtnPhone" type="button" class="cp-icon-btn" onclick="switchCarPlayApp('phone')" title="Telefone e Torre">
+                  <span data-icon="phone" data-size="20"></span>
+                  <span>Torre</span>
+                </button>
+                <button id="cpBtnApps" type="button" class="cp-icon-btn" onclick="switchCarPlayApp('apps')" title="Apps da Cabine">
+                  <span data-icon="grid" data-size="20"></span>
+                  <span>Apps</span>
+                </button>
+              </div>
+
+              <button type="button" class="cp-icon-btn cp-voice-btn" onclick="speakDriverGuidance()" title="Assistente de Voz">
+                <span data-icon="volume-2" data-size="20"></span>
+                <span>Voz</span>
+              </button>
+            </aside>
+
+            <div class="carplay-stage">
+              <div class="cp-identity-bar">
+                <div class="cp-id-left">
+                  <label for="cpTruckSelect" class="text-muted">Cabine:</label>
+                  <select id="cpTruckSelect" class="select-compact" onchange="selectTruck(this.value)"></select>
+                  <span id="cpTruckMeta" class="cp-meta-text">Placa RPT-1A01 · Carga: 28,4 t</span>
+                </div>
+                <div class="cp-id-right">
+                  <span id="cpCurrentStreet" class="cp-street-text">Na via: Alameda Sgt. Assad Feres · São Paulo/SP</span>
+                  <button type="button" class="chip-btn" onclick="useBrowserGeolocation()">Meu GPS</button>
+                </div>
+              </div>
+
+              <div id="cpScreenSplitAndMap" class="cp-split-grid">
+                <div class="cp-map-box">
+                  <div id="carplayGmapViewport" class="cp-map-viewport">
+                    <div class="gmap-turn-banner">
+                      <div class="gmap-turn-main">
+                        <span data-icon="arrow-up-right" data-size="28"></span>
+                        <div>
+                          <p id="signDistText" class="mono-num turn-dist">440 m</p>
+                          <p id="signRoadCode" class="turn-road">Acesso Rod. Pres. Dutra (BR-116)</p>
+                        </div>
+                      </div>
+                      <div class="gmap-turn-lanes">
+                        <span id="signRoadName">Siga pela faixa da direita p/ Via Expressa</span>
+                        <span>↑ &nbsp; ⬆ &nbsp; ⬆</span>
+                      </div>
+                    </div>
+
+                    <div class="cp-map-tools">
+                      <button id="btnCp3d" type="button" class="map-ctrl-btn" onclick="toggleCarPlay3D()" title="Alternar 2D / 3D">2D</button>
+                      <button type="button" class="map-ctrl-btn" onclick="toggleCarPlaySatellite()" title="Alternar Satélite">
+                        <span data-icon="layers" data-size="15"></span>
+                      </button>
+                      <button type="button" class="map-ctrl-btn" onclick="zoomCarPlayMap(1)" title="Mais Zoom">
+                        <span data-icon="plus" data-size="16"></span>
+                      </button>
+                      <button type="button" class="map-ctrl-btn" onclick="zoomCarPlayMap(-1)" title="Menos Zoom">
+                        <span data-icon="minus" data-size="16"></span>
+                      </button>
+                      <button type="button" class="map-ctrl-btn" onclick="recenterCarPlayMap()" title="Centralizar">
+                        <span data-icon="crosshair" data-size="16"></span>
+                      </button>
+                    </div>
+
+                    <div id="carplayGmapStage" class="gmap-stage">
+                      <canvas id="carplayVectorCanvas" class="gmap-vector-canvas"></canvas>
+                      <div id="carplayTilesContainer" class="gmap-tiles-layer"></div>
+                      <svg id="carplayOverlaySvg" class="gmap-overlay-svg"></svg>
+                    </div>
+
+                    <div class="gmap-speed-cluster">
+                      <div id="idealSpeedSign" class="speed-limit-ring">70</div>
+                      <div>
+                        <p id="driverSpeedVal" class="mono-num speed-val">62</p>
+                        <p class="speed-unit">km/h</p>
+                      </div>
+                    </div>
+                  </div>
+
+                  <div class="cp-eta-bar">
+                    <div>
+                      <p id="gpsEta" class="mono-num cp-eta-main">5 h 12 min · 437 km · Chegada 21:40</p>
+                      <p id="cpNextStopSub" class="cp-eta-sub">Rota: São Paulo, SP → Rio de Janeiro, RJ · Parada: Hub Km 120</p>
+                    </div>
+                    <button type="button" class="btn btn-primary btn-sm" onclick="switchCarPlayApp(state.carplayApp === 'map' ? 'split' : 'map')">
+                      <span id="btnExpandCpMapText">Tela Cheia</span>
+                    </button>
+                  </div>
+                </div>
+
+                <div id="cpRightWidgets" class="cp-widgets-col">
+                  <div class="cp-widget">
+                    <div class="cp-widget-head">
+                      <div>
+                        <h3 id="driverGreeting">Seu Carlos Silva · CAM-01</h3>
+                        <p id="cpDriverVehicleSub" class="text-muted">Scania R450 6 Eixos · Saúde 98%</p>
+                      </div>
+                      <span id="cpLinkBadge" class="status-pill pill-emerald">Starlink LEO</span>
+                    </div>
+                    <p id="driverTipText" class="cp-tip-text">
+                      Reduza para 70 km/h nos próximos 5 km para economizar 4% de diesel na subida.
+                    </p>
+                    <button id="btnAckEco" type="button" class="btn btn-primary btn-full cp-cabin-btn" onclick="ackDriverCard('btnAckEco', 'Velocidade ideal confirmada')">
+                      Ok, seguir orientação da IA
+                    </button>
+                  </div>
+
+                  <div class="cp-widget">
+                    <h3 class="text-accent">Trajeto, Segurança &amp; Parada</h3>
+                    <p id="driverSecurityText" class="cp-body-line">Trajeto seguro monitorado via satélite · Sem bloqueios.</p>
+                    <p id="driverHubText" class="cp-sub-line">Parada no Hub Km 120 (Resende) p/ troca de carreta · Vaga 04.</p>
+                    <p id="cpFuelAndCostLine" class="cp-fuel-line">Tanque: 412 L (+410 km) · Descanso em 38 min</p>
+                  </div>
+
+                  <div class="cp-widget">
+                    <div class="cp-widget-head">
+                      <div>
+                        <span class="text-muted">Áudio da Cabine</span>
+                        <p id="cpMediaTitle" class="cp-media-title">Rádio Estrada Brasil · Boletim BR-116</p>
+                      </div>
+                      <span data-icon="music" data-size="18" class="text-accent"></span>
+                    </div>
+                    <div class="cp-media-controls">
+                      <button type="button" class="btn btn-ghost" onclick="changeRadioStation(-1)">Anterior</button>
+                      <button id="btnPlayPauseRadio" type="button" class="btn btn-primary" onclick="toggleRadioPlay()">Tocando</button>
+                      <button type="button" class="btn btn-ghost" onclick="changeRadioStation(1)">Próxima</button>
+                    </div>
+                  </div>
+                </div>
+              </div>
+
+              <!-- CÂMERAS ROTACAM -->
+              <div id="cpScreenCam" class="cp-widget hidden" style="flex:1">
+                <div class="card-head">
+                  <div class="cam-title-group">
+                    <span class="rec-badge">REC</span>
+                    <div>
+                      <h3>RotaCAM · 4 Câmeras Sem Ponto Cego</h3>
+                      <p class="text-muted">Toque em uma câmera para expandir na tela</p>
+                    </div>
+                  </div>
+                  <span class="status-pill pill-emerald">Laterais e Baú Seguros</span>
+                </div>
+
+                <div class="cam-grid">
+                  <div class="cam-feed" onclick="toggleCameraExpand(this)">
+                    <div class="cam-feed-head"><span>Câmera 01 · Frente da Pista</span><span class="text-emerald">Distância Segura (65 m)</span></div>
+                    <svg viewBox="0 0 320 140" class="cam-svg"><rect width="320" height="140" rx="6" fill="#121418" /><rect width="320" height="58" rx="6" fill="#1a1d24" /><polygon points="118,58 202,58 295,140 25,140" fill="#262a33" /><line class="road-dash-line" x1="160" y1="58" x2="160" y2="140" stroke="#f97316" stroke-dasharray="8 6" stroke-width="2" /><rect x="144" y="66" width="32" height="26" rx="3" fill="#e2e8f0" stroke="#f97316" stroke-width="1.5" /></svg>
+                  </div>
+                  <div class="cam-feed" onclick="toggleCameraExpand(this)">
+                    <div class="cam-feed-head"><span>Câmera 02 · Ponto Cego Direito</span><span class="text-emerald">Livre</span></div>
+                    <svg viewBox="0 0 320 140" class="cam-svg"><rect width="320" height="140" rx="6" fill="#121418" /><rect width="320" height="55" rx="6" fill="#1a1d24" /><polygon points="40,55 210,55 240,140 0,140" fill="#262a33" /><rect x="225" y="15" width="95" height="125" rx="4" fill="#323743" /><text x="272" y="82" text-anchor="middle" fill="#cbd5e1" font-size="12">Carreta Dir.</text></svg>
+                  </div>
+                  <div class="cam-feed" onclick="toggleCameraExpand(this)">
+                    <div class="cam-feed-head"><span>Câmera 03 · Ponto Cego Esquerdo</span><span class="text-amber">Carro a 40 m</span></div>
+                    <svg viewBox="0 0 320 140" class="cam-svg"><rect width="320" height="140" rx="6" fill="#121418" /><rect width="320" height="55" rx="6" fill="#1a1d24" /><polygon points="110,55 280,55 320,140 80,140" fill="#262a33" /><rect x="0" y="15" width="95" height="125" rx="4" fill="#323743" /><text x="48" y="82" text-anchor="middle" fill="#cbd5e1" font-size="12">Carreta Esq.</text></svg>
+                  </div>
+                  <div class="cam-feed" onclick="toggleCameraExpand(this)">
+                    <div class="cam-feed-head"><span>Câmera 04 · Traseira / Lacre</span><span class="text-emerald">Trava Satélite OK</span></div>
+                    <svg viewBox="0 0 320 140" class="cam-svg"><rect width="320" height="140" rx="6" fill="#121418" /><rect width="320" height="52" rx="6" fill="#1a1d24" /><polygon points="95,52 225,52 300,140 20,140" fill="#262a33" /><line x1="75" y1="125" x2="245" y2="125" stroke="#10b981" stroke-width="2" /></svg>
+                  </div>
+                </div>
+              </div>
+
+              <!-- TELEFONE E TORRE -->
+              <div id="cpScreenPhone" class="hidden" style="flex:1">
+                <div class="cp-apps-grid">
+                  <button type="button" class="cp-action-tile" onclick="triggerCarPlayCall('Torre de Controle 24h', 'Conectando chamada via Satélite Starlink com o operador da Torre de Controle.')">
+                    <span class="text-emerald" data-icon="phone" data-size="26"></span>
+                    <strong>Ligar p/ Torre de Controle</strong>
+                    <span class="text-muted">Atendimento imediato sem tirar a mão do volante</span>
+                  </button>
+                  <button type="button" class="cp-action-tile" onclick="triggerCarPlayCall('Mensagem da Transportadora', 'Vaga zero quatro e jantar liberados no Posto Resende quilômetro cento e vinte.')">
+                    <span class="text-accent" data-icon="message-square" data-size="26"></span>
+                    <strong>Ouvir Recados da Frota</strong>
+                    <span class="text-muted">Leitura por voz da vaga e senha de descarga</span>
+                  </button>
+                  <button type="button" class="cp-action-tile" onclick="triggerCarPlayCall('Aviso para Família', 'Localização segura enviada para a família.')">
+                    <span class="text-emerald" data-icon="check-circle" data-size="26"></span>
+                    <strong>Avisar Família: "Estou Bem"</strong>
+                    <span class="text-muted">Envia localização segura com 1 toque</span>
+                  </button>
+                  <button type="button" class="cp-action-tile" onclick="triggerCarPlayCall('Recepção Hub Km 120', 'Confirmando chegada em trinta e oito minutos no Hub Resende.')">
+                    <span class="text-sky" data-icon="map-pin" data-size="26"></span>
+                    <strong>Confirmar Chegada no Hub</strong>
+                    <span class="text-muted">Adiantamento de box sem fila no pátio</span>
+                  </button>
+                  <button type="button" class="cp-action-tile" onclick="triggerCarPlayCall('Apoio Mecânico Preventivo', 'Diagnóstico do caminhão enviado para a oficina do próximo Hub.')">
+                    <span class="text-amber" data-icon="wrench" data-size="26"></span>
+                    <strong>Pedir Revisão Rápida</strong>
+                    <span class="text-muted">Relatar barulho, freio ou pneu com 1 toque</span>
+                  </button>
+                  <button type="button" class="cp-action-tile" onclick="triggerCarPlayCall('Emergência / Escolta', 'Alerta prioritário acionado na Torre de Controle.')">
+                    <span class="text-danger" data-icon="shield-alert" data-size="26"></span>
+                    <strong>Botão SOS Segurança</strong>
+                    <span class="text-muted">Aciona apoio policial e escolta da Torre</span>
+                  </button>
+                </div>
+              </div>
+
+              <!-- APPS DE CABINE -->
+              <div id="cpScreenApps" class="hidden" style="flex:1">
+                <div class="cp-apps-grid">
+                  <div class="cp-widget">
+                    <h3 class="text-accent">Lei do Descanso</h3>
+                    <p id="driverRestVal" class="mono-num cp-big-stat text-emerald">Faltam 38 min</p>
+                    <p class="text-muted">Parada garantida no Posto Resende (Km 120).</p>
+                  </div>
+                  <div class="cp-widget">
+                    <h3 class="text-amber">Clima na Estrada</h3>
+                    <p class="cp-big-stat">21 °C · Pista Seca</p>
+                    <p class="text-muted">Tempestade na antiga BR-X evitada pelo desvio.</p>
+                  </div>
+                  <div class="cp-widget">
+                    <h3 class="text-emerald">Tanque &amp; Autonomia</h3>
+                    <p id="driverTankVal" class="cp-big-stat">412 L (+410 km)</p>
+                    <p class="text-muted">Abastecimento programado no Hub Resende.</p>
+                  </div>
+                  <button type="button" class="cp-action-tile" onclick="switchCarPlayApp('split')">
+                    <span class="text-accent" data-icon="layout" data-size="24"></span>
+                    <strong>Voltar ao Painel + Mapa</strong>
+                  </button>
+                  <button type="button" class="cp-action-tile" onclick="switchCarPlayApp('map')">
+                    <span class="text-emerald" data-icon="compass" data-size="24"></span>
+                    <strong>Mapa Tela Cheia</strong>
+                  </button>
+                  <button type="button" class="cp-action-tile" onclick="switchCarPlayApp('cam')">
+                    <span class="text-amber" data-icon="video" data-size="24"></span>
+                    <strong>Câmeras RotaCAM</strong>
+                  </button>
+                </div>
+              </div>
+            </div>
+          </div>
+        </section>
+      </main>
+    </div>
+  </div>
+
+  <div id="sysToast" role="status" aria-live="polite" class="sys-toast hidden"></div>
+</body>
+</html>
