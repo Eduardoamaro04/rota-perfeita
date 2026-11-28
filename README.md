@@ -95,36 +95,71 @@ $$SR(t) = \min\Big(100,\; 100 \cdot \big(0{,}35 \cdot I_{crim}(r,h) + 0{,}25 \cd
 ### 3.1 Diagrama de Casos de Uso
 ```mermaid
 flowchart LR
-  MOT["Ator: Motorista"]
-  TOR["Ator: Torre de Controle"]
-  GOAT["Ator: IA GOAT (GPU)"]
-  IOT["Ator: Sensores IoT / OBD-II / Starlink"]
+  MOT(["Motorista"])
+  TOR(["Operador da Torre de Controle"])
+  GOAT(["Motor IA GOAT - Cloud GPU"])
+  IOT(["Sensores IoT / OBD-II / RotaCAM"])
+  EXT(["APIs Externas - Mapas, Clima, Risco"])
 
   subgraph RP["Sistema Rota Perfeita"]
-    UC1["UC01: Calcular Custo Real R$/km por Carga"]
-    UC2["UC02: Sugerir Baldeação p/ VUC Urbano"]
-    UC3["UC03: Guiar Condução Eco-Driving e Prever Falhas"]
-    UC4["UC04: Alocar Frete de Retorno (Zero Frete Morto)"]
-    UC5["UC05: Orquestrar Revezamento em Hub (Lei Descanso)"]
-    UC6["UC06: Bloquear Rota de Risco por Horário/Clima"]
-    UC7["UC07: Navegar via Multimídia e RotaCAM 4 Câmeras"]
+    subgraph MOD1["Modulo 1: Telemetria e Custos"]
+      UC01["UC01: Calcular Custo Real R$/km por Carga"]
+      UC02["UC02: Sugerir e Autorizar Baldeacao VUC"]
+      UC03["UC03: Planejar Rota Customizada"]
+    end
+
+    subgraph MOD2["Modulo 2: IA GOAT e Gemeo Digital"]
+      UC04["UC04: Orientar Conducao Eco-Driving"]
+      UC05["UC05: Monitorar Integridade de Pecas 8 Subsistemas"]
+      UC06["UC06: Prever Falha e Agendar Check-up em Hub"]
+    end
+
+    subgraph MOD3["Modulo 3: Logistica Reversa e Risco"]
+      UC07["UC07: Alocar Frete de Retorno - Zero Frete Morto"]
+      UC08["UC08: Orquestrar Revezamento em Hub - Lei Descanso"]
+      UC09["UC09: Bloquear Rota Perigosa e Recalcular Desvio"]
+    end
+
+    subgraph MOD4["Modulo 4: Central Multimidia CarPlay"]
+      UC10["UC10: Navegar Turn-by-Turn com Guia de Voz"]
+      UC11["UC11: Visualizar 4 Cameras RotaCAM"]
+      UC12["UC12: Acionar Torre, SOS ou Aviso a Familia"]
+    end
   end
 
-  IOT --> UC1
-  IOT --> UC3
-  GOAT --> UC1
-  GOAT --> UC2
-  GOAT --> UC3
-  GOAT --> UC4
-  GOAT --> UC5
-  GOAT --> UC6
-  TOR --> UC2
-  TOR --> UC4
-  TOR --> UC5
-  TOR --> UC6
-  MOT --> UC3
-  MOT --> UC5
-  MOT --> UC7
+  IOT --> UC01
+  IOT --> UC05
+  IOT --> UC11
+
+  EXT --> UC03
+  EXT --> UC07
+  EXT --> UC09
+
+  GOAT --> UC01
+  GOAT --> UC02
+  GOAT --> UC04
+  GOAT --> UC06
+  GOAT --> UC07
+  GOAT --> UC08
+  GOAT --> UC09
+
+  TOR --> UC01
+  TOR --> UC02
+  TOR --> UC03
+  TOR --> UC05
+  TOR --> UC06
+  TOR --> UC07
+  TOR --> UC08
+  TOR --> UC09
+
+  MOT --> UC04
+  MOT --> UC08
+  MOT --> UC10
+  MOT --> UC11
+  MOT --> UC12
+
+  UC05 -. "<<extend>> anomalia termica/desgaste" .-> UC06
+  UC09 -. "<<include>> alerta prioritario" .-> UC10
 ```
 
 ### 3.2 Diagrama de Classes
@@ -133,12 +168,25 @@ classDiagram
   class Caminhao {
     +String idVeiculo
     +String placa
-    +String tipo Conjunto_VUC
+    +String modelo
+    +String tipoConjunto
     +Float pesoAtualTons
     +Float capacidadeMaxTons
-    +String linkAtivo_5G_Starlink
-    +calcularCustoAtualKm() Float
-    +solicitarBaldeacaoVUC() Boolean
+    +Float consumoMedioKmL
+    +Float custoAtualKm
+    +String statusOperacional
+    +String linkConectividade
+    +calcularCustoRealKm() Float
+    +atualizarPosicaoGPS(Float lat, Float lng) Void
+  }
+
+  class Motorista {
+    +String idMotorista
+    +String nome
+    +String categoriaCNH
+    +Int minutosAteDescanso
+    +confirmarOrientacaoIA(String alertaId) Void
+    +acionarSOS() Void
   }
 
   class TelemetriaOBD {
@@ -146,88 +194,211 @@ classDiagram
     +Float nivelTanqueLitros
     +Float consumoInstantaneoKmL
     +Int rpmMotor
+    +Float velocidadeKmh
     +Float tempFreiosC
-    +lerBarramentoCAN() TelemetriaOBD
+    +Float pressaoPneusPSI
+    +coletarPacoteCAN10Hz() TelemetriaOBD
+    +criptografarPayloadAES256() ByteArray
   }
 
   class GemeoDigital {
     +String idReplica
-    +Float indiceSaudeMecanica
-    +Float desgastePrevistoFreios
-    +simularViagemPrevia(Rota) Float
-    +preverFalhaMecanica() AlertaCabine
+    +Float integridadeGeralPct
+    +DateTime ultimaSincronizacao
+    +simularViagem(Rota rota) Float
+    +avaliarSaudeSubsistemas() List~SubsistemaPeca~
+    +gerarOrdemPreventiva(HubRevezamento hub) Void
+  }
+
+  class SubsistemaPeca {
+    +Int numero
+    +String chave
+    +String nome
+    +Int integridadePct
+    +String leituraPrincipal
+    +String parecerIA
+    +detectarAnomalia() Boolean
   }
 
   class Rota {
     +String idRota
-    +List~Trecho~ trechos
+    +String origem
+    +String destino
     +Float distanciaTotalKm
     +Float custoTotalLiquido
     +Int scoreRiscoAtual
-    +aplicarDesvioSeguro(List~Trecho~) Void
+    +List~Trecho~ trechos
+    +aplicarDesvioSeguro(List~Trecho~ desvio) Void
+    +calcularETA(Float velocidadeMedia) String
+  }
+
+  class Trecho {
+    +String rodovia
+    +Float distanciaMetros
+    +Float indiceRelevo
+    +Float indiceCriminalidade
+    +Float indiceClima
+    +Boolean bloqueado
   }
 
   class MotorIAGoat {
-    +Int latenciaMs
-    +recalcularRotaSub500ms(Caminhao, Rota) Rota
-    +avaliarRiscoHorarioClima(Rota, Int) Int
-    +buscarMatchRetorno(Caminhao) FreteRetorno
-    +orquestrarHubRevezamento(Caminhao, Caminhao) HubRevezamento
+    +Int latenciaMediaMs
+    +calcularCustoRota(Caminhao cam, Rota rota) Float
+    +calcularScoreRisco(Trecho trecho, Int hora) Int
+    +recalcularRotaSub500ms(Caminhao cam, Rota rota) Rota
+    +buscarMatchRetorno(Caminhao cam) FreteRetorno
+    +sugerirBaldeacaoVUC(Caminhao cam) OrdemBaldeacaoVUC
+    +orquestrarHub(Caminhao camA, Caminhao camB) HubRevezamento
   }
 
   class FreteRetorno {
     +String idCarga
-    +String origemColeta
+    +String localColeta
     +Float pesoTons
-    +Float receitaLiquida
-    +alocarAoVeiculo(Caminhao) Void
+    +Float receitaLiquidaBRL
+    +Boolean alocado
+    +alocarAoCaminhao(Caminhao cam) Void
   }
 
   class HubRevezamento {
     +String idHub
+    +String nomeLocal
     +String rodoviaKm
     +DateTime janelaEncontro
-    +validarLeiDescanso(String) Boolean
-    +registrarTrocaCarreta(Caminhao, Caminhao) Void
+    +validarLeiDescanso(Motorista mot) Boolean
+    +registrarTrocaCarreta(Caminhao camA, Caminhao camB) Void
+  }
+
+  class OrdemBaldeacaoVUC {
+    +String idOrdem
+    +String hubUrbano
+    +Int quantidadeVUCs
+    +Float economiaEstimadaBRL
+    +Boolean autorizada
+    +autorizarTransferencia() Void
+  }
+
+  class CentralCarPlay {
+    +String modoTela
+    +Boolean modo3D
+    +Boolean vozAtiva
+    +exibirAlertaPrioritario(AlertaCabine alerta) Void
+    +lerInstrucaoPorVoz(String texto) Void
+    +alternarCameraRotaCAM(Int canal) Void
   }
 
   class AlertaCabine {
-    +String tipo Eco_Seguranca_Hub
+    +String idAlerta
+    +String categoria
     +String mensagemSimples
-    +Boolean leituraVozAtiva
-    +exibirNoMultimidia() Void
+    +Int prioridade
+    +Boolean confirmado
   }
 
-  Caminhao "1" *-- "1" TelemetriaOBD : coleta 10Hz
+  Caminhao "1" --> "1" Motorista : conduzidoPor
+  Caminhao "1" *-- "1" TelemetriaOBD : coleta10Hz
   Caminhao "1" -- "1" GemeoDigital : sincroniza
+  GemeoDigital "1" *-- "8" SubsistemaPeca : monitora
   Caminhao "1" --> "1" Rota : percorre
+  Rota "1" *-- "1..*" Trecho : compostaPor
+  Caminhao "1" *-- "1" CentralCarPlay : embarca
+  CentralCarPlay "1" o-- "0..*" AlertaCabine : exibe
   MotorIAGoat ..> Rota : otimiza
   MotorIAGoat ..> FreteRetorno : aloca
   MotorIAGoat ..> HubRevezamento : agenda
+  MotorIAGoat ..> OrdemBaldeacaoVUC : recomenda
   MotorIAGoat ..> AlertaCabine : emite
 ```
 
-### 3.3 Diagrama de Sequência (Recálculo `<500 ms` por Risco ou Frete de Retorno)
+### 3.3 Diagrama de Sequência (Recálculo `<500 ms` por Risco, Frete de Retorno ou Falha Preditiva)
 ```mermaid
 sequenceDiagram
   autonumber
-  participant IOT as Sensores OBD-II & Starlink
-  participant TWIN as Gêmeo Digital (Cloud)
+  participant IOT as Sensores OBD-II / Starlink
+  participant TWIN as Gemeo Digital (Cloud)
   participant GOAT as Motor IA GOAT (GPU)
   participant TORRE as Torre de Controle Web
-  participant CAB as Multimídia Motorista
+  participant CAR as Central CarPlay (Cabine)
 
-  IOT->>TWIN: Stream mTLS (GPS, Peso PBTC, RPM, Clima Local)
-  TWIN->>GOAT: Atualiza estado da frota + consulta Risco/Bolsas Frete
-  alt Score de Risco >= 70 (Ex: BR-X às 22h + Chuva Intensa)
-    GOAT->>GOAT: Bloqueia trecho crítico e recalcula grafo (<500ms)
-    GOAT-->>TORRE: Atualiza Mapa Brasil + KPI Risco (86 -> 19/100)
-    GOAT-->>CAB: Push Alerta Simples + Voz ("Evitando BR-X p/ sua segurança")
-    CAB-->>IOT: Confirma recebimento via link redundante LEO/5G
-  else Caminhão Vazio Detectado (Frete Morto no Retorno)
-    GOAT->>GOAT: Match geoespacial de carga no raio da rota (<500ms)
-    GOAT-->>TORRE: Exibe card "Oportunidade de Retorno" (+R$ líquidos)
-    TORRE->>GOAT: Aprova alocação (ou auto-match parametrizado)
-    GOAT-->>CAB: Atualiza parada de coleta clara no Guia de Estrada
+  IOT->>TWIN: Telemetria criptografada mTLS/AES-256 (GPS, Peso, RPM, Temp. Freios)
+  TWIN->>GOAT: Atualiza estado do caminhao + consulta clima, risco e fretes
+
+  alt Score de Risco >= 70 (Ex: BR-116 Serra as 22h + Chuva)
+    GOAT->>GOAT: Bloqueia trecho e recalcula desvio BR-040 (< 500 ms)
+    GOAT-->>TORRE: Atualiza Mapa Brasil, banner de alerta e KPI Risco (86 -> 19)
+    GOAT-->>CAR: Push de rota desviada + Alerta simples + Leitura por voz
+    CAR-->>IOT: Confirma recebimento via link redundante 5G/Starlink
+  else Retorno Vazio Detectado (CAM-04 na BR-050)
+    GOAT->>GOAT: Match geoespacial de carga 18t no corredor (< 500 ms)
+    GOAT-->>TORRE: Exibe oportunidade (+R$ 6.400 liquidos)
+    TORRE->>GOAT: Operador aprova alocacao do frete de retorno
+    GOAT-->>CAR: Atualiza parada de coleta (Uberlandia Doca B) no Guia de Rota
+  else Anomalia Preditiva no Gemeo Digital (Freio Eixo 2 a 214 C)
+    TWIN->>GOAT: Sinaliza degradacao termica antes de pane
+    GOAT-->>TORRE: Destaca peca #7 em vermelho no Raio-X e alerta operador
+    TORRE->>TWIN: Agenda check-up preventivo no proximo Hub
+    GOAT-->>CAR: Notifica motorista com orientacao simples de parada segura
   end
+```
+
+### 3.4 Diagrama de Estados (Ciclo Operacional do Caminhão)
+```mermaid
+stateDiagram-v2
+  [*] --> EmPatio: Simulacao previa no Gemeo Digital
+  EmPatio --> EmRotaOtima: Viagem iniciada (OBD-II + LEO ativos)
+
+  EmRotaOtima --> DesvioSeguranca: Score de Risco >= 70 (RF06)
+  DesvioSeguranca --> EmRotaOtima: Trecho critico contornado (Risco < 30)
+
+  EmRotaOtima --> AlertaManutencao: Anomalia termica/vibracao (RF07)
+  AlertaManutencao --> EmHubRevezamento: Check-up preventivo agendado
+
+  EmRotaOtima --> EmHubRevezamento: Janela Lei do Descanso / Troca Carreta (RF05)
+  EmHubRevezamento --> EmRotaOtima: Motorista ou semirreboque trocado
+
+  EmRotaOtima --> EmBaldeacaoVUC: Restricao urbana ZMRC detectada (RF02)
+  EmBaldeacaoVUC --> RetornoVazio: Carga transferida para VUCs
+
+  EmRotaOtima --> RetornoVazio: Entrega final concluida sem carga de volta
+  RetornoVazio --> MatchAlocado: IA GOAT + Torre alocam frete de retorno (RF04)
+  MatchAlocado --> EmRotaOtima: Coleta realizada no corredor
+
+  RetornoVazio --> EmPatio: Retorno a base concluido
+```
+
+### 3.5 Diagrama de Componentes (Arquitetura Enterprise vs. Protótipo)
+```mermaid
+flowchart TB
+  subgraph EDGE["Camada de Borda e Cabine (Embarcado)"]
+    OBD["Barramento CAN J1939 / OBD-II + Tanque + TPMS"]
+    CAM["RotaCAM - 4 Cameras PoE IR"]
+    JET["Edge AI - NVIDIA Jetson Orin + TPM 2.0"]
+    NET["SD-WAN Hibrido - 5G Dual-SIM + Starlink LEO"]
+    CP["Central Multimidia CarPlay - Prototipo"]
+  end
+
+  subgraph CLOUD["Camada Cloud Enterprise (SRS / Simulado)"]
+    ING["Ingestao Streaming - Kafka / Flink"]
+    DT["Gemeo Digital 10 Hz - 8 Subsistemas"]
+    AI["Motor IA GOAT - NVIDIA H200 / cuOpt < 500ms"]
+    EXT["APIs Externas - Google Routes / OSRM / Clima / Risco"]
+  end
+
+  subgraph WEB["Camada de Operacao (Prototipo)"]
+    TOW["Torre de Controle Web - Mapa Brasil + KPIs"]
+    INS["Garagem Virtual - Gemeo Digital WebGL (Three.js)"]
+  end
+
+  OBD --> JET
+  CAM --> JET
+  JET --> NET
+  JET --> CP
+  NET <--> ING
+  ING --> DT
+  DT <--> AI
+  EXT --> AI
+  AI --> TOW
+  DT --> INS
+  AI --> CP
+  TOW --> AI
 ```
