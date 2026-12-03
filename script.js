@@ -1613,7 +1613,7 @@ function renderTrackingList() {
 
   const filterTag = document.getElementById('trackingFilterTag');
   const filterBtn = document.getElementById('trackingFilterBtn');
-  const filterLabels = { all: '', optimal: 'Em Rota', empty: 'Vazio', hub: 'Hubs' };
+  const filterLabels = { all: '', optimal: 'Em Rota', empty: 'Vazio', hub: 'Operação Hub' };
   if (filterTag) {
     filterTag.textContent = filterLabels[filter] || '';
     filterTag.classList.toggle('hidden', filter === 'all');
@@ -1638,12 +1638,17 @@ function renderTrackingList() {
       const pct = getTruckProgressPct(tr);
       const isSel = tr.id === state.selectedTruckId;
       const isRiskTruck = state.riskActive && tr.id === 'CAM-01';
+      const hubLabels = {
+        'CAM-08': 'REVEZAMENTO',
+        'CAM-12': 'BALDEAÇÃO',
+        'CAM-51': 'ENTREGA URBANA'
+      };
       const badgeText = isRiskTruck
         ? 'DESVIO'
         : tr.status === 'empty'
           ? 'VAZIO'
           : tr.status === 'hub'
-            ? 'HUB SYNC'
+            ? (hubLabels[tr.id] || 'EM HUB')
             : 'EM ROTA';
       const badgeCls = isRiskTruck
         ? 'pill-danger'
