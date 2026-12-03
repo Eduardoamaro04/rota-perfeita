@@ -124,7 +124,7 @@ const fleet = [
     link: 'Starlink LEO + 5G',
     health: 'Saúde 98%',
     healthPct: 98,
-    aiNote: 'IA GOAT: Reduzir p/ 70 km/h na subida (+4% diesel)',
+    aiNote: 'Reduzir p/ 70 km/h na subida (+4% diesel)',
     driverTip: 'Mantenha 60 km/h no acesso à Dutra e estabilize em 70 km/h na subida para economizar 4% de diesel.',
     securityMsg: 'Trajeto monitorado via satélite · Pista expressa da Dutra liberada.',
     hubNotice: 'Parada no Hub Km 120 (Resende) p/ troca de carreta c/ CAM-08 · Vaga 04 reservada.',
@@ -154,7 +154,7 @@ const fleet = [
     liveSpeed: 56,
     idealKmh: 80,
     link: '5G + Satélite Standby',
-    health: 'Vazio · Match IA',
+    health: 'Vazio',
     healthPct: 97,
     aiNote: 'Coletar 18t em Uberlândia (+R$ 6.400 líquidos)',
     driverTip: 'Siga pela Av. João Naves de Ávila: há carga de retorno (18t Alimentos) a 9 km na Doca B.',
@@ -679,14 +679,14 @@ function createTruckPartsForVehicle(tr) {
   const loadLabel = tr.loadTons > 0 ? `${tr.loadTons.toFixed(1).replace('.', ',')} t (${tr.cargoName})` : 'Sem carga (0,0 t)';
   const oilTemp = 88 + (fleet.indexOf(tr) % 5);
   return [
-    { key: 'engine', num: 1, name: 'Motor Turbo-Diesel & Injeção', code: `SAE J1939 · ${tr.model}`, health: Math.min(100, baseH), m1: `${oilTemp} °C (Óleo normal)`, m2: '2,1 bar (Turbo OK)', m3: '0,14 g (Vibração limpa)', m4: '14.200 km p/ revisão', verdict: `Queima equilibrada no ${tr.id} (${tr.model}). Sem risco de falha mecânica.` },
-    { key: 'gearbox', num: 2, name: 'Transmissão Automatizada & Embreagem', code: 'Sensor TCU · Caixa 12 Velocidades', health: Math.max(90, baseH - 2), m1: '78 °C (Fluido OK)', m2: 'Desgaste disco: 12%', m3: 'Trocas suaves IA', m4: '38.000 km restantes', verdict: 'Trocas de marcha sincronizadas com a topografia pela IA GOAT, reduzindo desgaste.' },
-    { key: 'tanks', num: 3, name: 'Tanques de Diesel Duplos & Arla 32', code: 'Sensor Ultrassônico/Capacitivo (±0,2%)', health: 99, m1: tr.tankDesc, m2: `Vazão: ${tr.kmL.toFixed(2).replace('.', ',')} km/L`, m3: 'Arla 32: 74% nível', m4: 'Zero vazamento/furto', verdict: `Curva de consumo do ${tr.id} compatível com a carga atual (${loadLabel}).` },
-    { key: 'starlink', num: 4, name: 'Antena Starlink LEO + Câmeras RotaCAM', code: `SD-WAN · ${tr.link}`, health: 100, m1: 'Latência: 142 ms', m2: 'Uptime: 99,98%', m3: '4 Câmeras PoE IR OK', m4: 'Lentes limpas / REC', verdict: `Visibilidade 360° ativa no ${tr.id} via ${tr.link}.` },
-    { key: 'coupling', num: 5, name: 'Quinta Roda, Pino-Rei & Suspensão Ar', code: 'Células de Carga por Eixo + Trava', health: Math.max(92, baseH - 1), m1: loadLabel, m2: 'Trava: Engatada OK', m3: 'Bolsas ar: 6,8 bar', m4: '22.500 km p/ lubrif.', verdict: `Peso distribuído uniformemente no ${tr.id}. Trava antifurto selada.` },
-    { key: 'battery', num: 6, name: 'Sistema 24V, Alternador & Edge AI TPM', code: 'NVIDIA Jetson Orin + Chip TPM 2.0', health: 98, m1: 'Tensão: 28,1 V', m2: 'GPU Borda: 54 °C', m3: 'Cripto AES-256 OK', m4: 'Baterias 95% SoH', verdict: 'Alimentação elétrica estável e telemetria criptografada ponta a ponta.' },
-    { key: 'brakes', num: 7, name: 'Freios Pneumáticos ABS/EBS (6 Eixos)', code: 'Sensores Térmicos e Espessura de Lonas', health: Math.max(91, baseH - 4), m1: 'Temp. máx: 138 °C', m2: 'Linha ar: 8,4 bar', m3: 'Lonas: 82% vida', m4: '18.600 km restantes', verdict: 'Temperatura simétrica em todos os tambores/discos.' },
-    { key: 'tires', num: 8, name: 'Conjunto de 22 Pneus (Sensores TPMS)', code: 'Monitoramento Sem Fio de Pressão e Banda', health: Math.max(92, baseH - 3), m1: 'Pressão: 115 PSI', m2: 'Temp. banda: 52 °C', m3: 'Sulco médio: 11,4 mm', m4: '26.000 km estimados', verdict: 'Calibragem ideal nos pneus, economizando até 3% de diesel.' }
+    { key: 'engine', num: 1, name: 'Motor Turbo-Diesel & Injeção', code: `${tr.model}`, health: Math.min(100, baseH), m1: `${oilTemp} °C (Óleo normal)`, m2: '2,1 bar (Turbo OK)', m3: '0,14 g (Vibração limpa)', m4: '14.200 km p/ revisão' },
+    { key: 'gearbox', num: 2, name: 'Transmissão Automatizada & Embreagem', code: 'Caixa 12 Velocidades', health: Math.max(90, baseH - 2), m1: '78 °C (Fluido OK)', m2: 'Desgaste disco: 12%', m3: 'Trocas suaves', m4: '38.000 km restantes' },
+    { key: 'tanks', num: 3, name: 'Tanques de Diesel Duplos & Arla 32', code: 'Monitoramento de Combustível', health: 99, m1: tr.tankDesc, m2: `Vazão: ${tr.kmL.toFixed(2).replace('.', ',')} km/L`, m3: 'Arla 32: 74% nível', m4: 'Zero vazamento/furto' },
+    { key: 'starlink', num: 4, name: 'Antena Satélite + Câmeras RotaCAM', code: `${tr.link}`, health: 100, m1: 'Sinal estável', m2: 'Uptime: 99,98%', m3: '4 Câmeras PoE IR OK', m4: 'Lentes limpas / REC' },
+    { key: 'coupling', num: 5, name: 'Quinta Roda, Pino-Rei & Suspensão Ar', code: 'Células de Carga por Eixo + Trava', health: Math.max(92, baseH - 1), m1: loadLabel, m2: 'Trava: Engatada OK', m3: 'Bolsas ar: 6,8 bar', m4: '22.500 km p/ lubrif.' },
+    { key: 'battery', num: 6, name: 'Sistema 24V, Alternador & Módulo Central', code: 'Alimentação & Segurança', health: 98, m1: 'Tensão: 28,1 V', m2: 'Temp. módulo: 54 °C', m3: 'Cripto AES-256 OK', m4: 'Baterias 95% SoH' },
+    { key: 'brakes', num: 7, name: 'Freios Pneumáticos ABS/EBS (6 Eixos)', code: 'Sensores Térmicos e Espessura de Lonas', health: Math.max(91, baseH - 4), m1: 'Temp. máx: 138 °C', m2: 'Linha ar: 8,4 bar', m3: 'Lonas: 82% vida', m4: '18.600 km restantes' },
+    { key: 'tires', num: 8, name: 'Conjunto de 22 Pneus (Sensores TPMS)', code: 'Monitoramento Sem Fio de Pressão e Banda', health: Math.max(92, baseH - 3), m1: 'Pressão: 115 PSI', m2: 'Temp. banda: 52 °C', m3: 'Sulco médio: 11,4 mm', m4: '26.000 km estimados' }
   ];
 }
 
@@ -707,7 +707,6 @@ fleet.forEach((tr) => {
     brakes.m1 = 'Temp. Eixo 2 Dir: 214 °C';
     brakes.m3 = 'Lona direita: 24% (Gasta)';
     brakes.m4 = 'Revisar em até 180 km';
-    brakes.verdict = `ALERTA PREDITIVO IA (${alertTruck.id}): Aquecimento assimétrico no tambor do 2º eixo direito na Serra do Cafezal. Ordem preventiva recomendada em ${alertTruck.nextHubName}.`;
   }
 })();
 
@@ -1640,9 +1639,9 @@ function renderTrackingList() {
       const isSel = tr.id === state.selectedTruckId;
       const isRiskTruck = state.riskActive && tr.id === 'CAM-01';
       const badgeText = isRiskTruck
-        ? 'DESVIO IA'
+        ? 'DESVIO'
         : tr.status === 'empty'
-          ? 'VAZIO · MATCH'
+          ? 'VAZIO'
           : tr.status === 'hub'
             ? 'HUB SYNC'
             : 'EM ROTA';
@@ -1721,7 +1720,7 @@ function applyGoogleMapsKey() {
   try {
     if (key) localStorage.setItem('RP_GMAPS_KEY', key);
   } catch (_) {}
-  document.getElementById('apiEngineStatus').textContent = key ? 'Routes API Ativa' : 'Torre IA · LEO 5G';
+  document.getElementById('apiEngineStatus').textContent = key ? 'Routes API Ativa' : 'Torre de Controle';
   document.getElementById('googleApiDrawer').classList.add('hidden');
   if (key) calculateCustomRealRoute();
 }
@@ -1790,9 +1789,9 @@ function selectTruck(id) {
 
   // Painel Torre de Controle
   const telLabel = document.getElementById('telemetryTruckLabel');
-  if (telLabel) telLabel.textContent = `${tr.id} · Telemetria OBD-II`;
+  if (telLabel) telLabel.textContent = `${tr.id} · Telemetria`;
   const floatEta = document.getElementById('mapFloatEta');
-  if (floatEta) floatEta.textContent = `Chegada: ${tr.etaClock} · ${tr.totalRouteKm} km`;
+  if (floatEta) floatEta.textContent = `Chegada: ${tr.etaClock}`;
   const etaPill = document.getElementById('gmapCardEta');
   if (etaPill && !(state.riskActive && tr.id === 'CAM-01')) {
     const navEst = computeLiveNavigationTelemetry(tr);
@@ -1807,7 +1806,6 @@ function selectTruck(id) {
   document.getElementById('twinKmL').textContent = `${tr.kmL.toFixed(2).replace('.', ',')} km/L`;
   document.getElementById('twinWeight').textContent = `${tr.loadTons.toFixed(1).replace('.', ',')} t`;
   document.getElementById('twinLink').textContent = tr.link;
-  document.getElementById('twinAiNote').textContent = tr.aiNote;
   const followLbl = document.getElementById('chipFollowTowerLabel');
   if (followLbl) followLbl.textContent = `Seguir ${tr.id}`;
   const telSvgWrap = document.getElementById('telemetryTruckSvgWrap');
@@ -2129,7 +2127,7 @@ function renderGarageFleetStrip() {
         <button type="button" role="listitem"
           class="garage-truck-card ${isSelected ? 'active' : ''} ${hasAlert ? 'has-alert' : ''}"
           onclick="handleGarageCardClick('${tr.id}')"
-          title="${tr.id} · ${tr.model} · ${tr.driver} (${hasAlert ? 'Alerta IA' : avg + '%'})">
+          title="${tr.id} · ${tr.model} · ${tr.driver} (${hasAlert ? 'Alerta' : avg + '%'})">
           <span class="garage-card-dot ${dotCls}"></span>
           ${getMiniTruckSvg(body.type, hasAlert, body.cabStyle)}
           <span class="garage-card-id mono-num">${tr.id}</span>
@@ -3079,7 +3077,7 @@ function selectPart(partKey, shouldFocusCamera = true) {
 
   document.getElementById('partDetailTitle').textContent = `${p.num}. ${p.name}`;
   document.getElementById('partDetailCode').textContent = p.code;
-  document.getElementById('partDetailBadge').textContent = p.health >= 85 ? `${p.health}% Íntegro` : `${p.health}% Alerta`;
+  document.getElementById('partDetailBadge').textContent = p.health >= 85 ? 'Íntegro' : 'Alerta';
   document.getElementById('partDetailBadge').className = p.health >= 85 ? 'gd-status-badge' : 'gd-status-badge pill-danger';
   document.getElementById('partDetailPct').textContent = `${p.health}%`;
   document.getElementById('partDetailPct').className = p.health >= 85 ? 'mono-num text-emerald' : 'mono-num text-danger';
@@ -3092,10 +3090,6 @@ function selectPart(partKey, shouldFocusCamera = true) {
   document.getElementById('partMetric2').textContent = p.m2;
   document.getElementById('partMetric3').textContent = p.m3;
   document.getElementById('partMetric4').textContent = p.m4;
-  document.getElementById('partAiVerdict').textContent = p.verdict;
-
-  const focusEl = document.getElementById('stage3dFocusLabel');
-  if (focusEl) focusEl.textContent = `Foco: ${p.num}. ${p.name}`;
 
   renderPartsList();
   if (garage3D) {
@@ -3119,18 +3113,16 @@ function simulatePartAnomaly() {
     brakes.m1 = 'Temp. Eixo 2 Dir: 214 °C';
     brakes.m3 = 'Lona direita: 24% (Gasta)';
     brakes.m4 = 'Revisar em até 180 km';
-    brakes.verdict = `ALERTA PREDITIVO IA (${tr.id}): Aquecimento assimétrico no tambor do 2º eixo direito. Ordem preventiva já reservada em ${tr.nextHubName}.`;
     document.getElementById('partAlertBadge').classList.remove('hidden');
     syncInspectorVisualStateForTruck(tr);
     renderGarageFleetStrip();
     selectPart('brakes');
-    showToast(`IA Preditiva detectou aquecimento no Freio Eixo 2 do ${tr.id} (214 °C) antes de quebra na estrada!`);
+    showToast(`Alerta: aquecimento detectado no Freio Eixo 2 do ${tr.id} (214 °C) antes de quebra na estrada!`);
   } else {
     brakes.health = 94;
     brakes.m1 = 'Temp. máx: 138 °C';
     brakes.m3 = 'Lonas: 82% vida';
     brakes.m4 = '18.600 km restantes';
-    brakes.verdict = 'Temperatura simétrica em todos os tambores/discos.';
     syncInspectorVisualStateForTruck(tr);
     renderGarageFleetStrip();
     selectPart('brakes');
@@ -3241,9 +3233,6 @@ function simulateRiskEvent() {
     cam01.traveledMeters = Math.min(cam01.traveledMeters, cam01.arc.totalMeters * 0.25);
     cam01.securityMsg = 'ALERTA 22h: Rota desviada automaticamente evitando risco e chuva forte na BR-116 Serra.';
 
-    document.getElementById('latencyReadout').textContent = '168 ms';
-    document.getElementById('kpiRisk').textContent = `${score} → 19`;
-    document.getElementById('kpiRiskSub').textContent = 'BR-116 Serra interditada (22h) · Desvio ativo';
     document.getElementById('simRiskLabel').textContent = 'Restaurar Rota';
     document.getElementById('driverAlertBadge').classList.remove('hidden');
 
@@ -3275,17 +3264,14 @@ function simulateRiskEvent() {
     renderTrackingList();
     towerGmap.setCenter(-22.65, -44.2, 8);
     carplayGmap.render();
-    showToast(`Risco ${score}/100 na Serra às 22h! Rota do CAM-01 desviada em 168 ms com aviso de voz na cabine.`);
+    showToast(`Risco ${score}/100 na Serra às 22h! Rota do CAM-01 desviada com aviso de voz na cabine.`);
   } else {
     cam01.waypoints = cam01.baseWaypoints.slice();
     cam01.arc = buildArcMetrics(cam01.waypoints);
     cam01.traveledMeters = 920;
     cam01.securityMsg = 'Trajeto monitorado via satélite · Pista expressa da Dutra liberada.';
 
-    document.getElementById('latencyReadout').textContent = '142 ms';
-    document.getElementById('kpiRisk').textContent = '18/100';
-    document.getElementById('kpiRiskSub').textContent = 'Trânsito Google ao vivo sincronizado';
-    document.getElementById('simRiskLabel').textContent = 'Simular Risco IA';
+    document.getElementById('simRiskLabel').textContent = 'Simular Risco';
 
     document.getElementById('gmapCardEta').textContent = '5 h 18 min (439 km)';
     document.getElementById('gmapCardEta').className = 'map-eta-pill mono-num';
@@ -3311,7 +3297,7 @@ function allocateReturnFreight() {
   state.backhaulDone = true;
   const cam04 = fleet.find((t) => t.id === 'CAM-04');
   cam04.status = 'optimal';
-  cam04.cargoName = 'Alimentos Secos (Retorno IA)';
+  cam04.cargoName = 'Alimentos Secos (Retorno)';
   cam04.loadTons = 18.0;
   cam04.costKm = 3.92;
   cam04.health = 'Retorno Alocado';
@@ -3472,12 +3458,6 @@ function updateClocks() {
   if (topT) topT.textContent = timeStr;
   const topD = document.getElementById('topClockDate');
   if (topD) topD.textContent = dateStr;
-  const mapUpd = document.getElementById('mapUpdatedLabel');
-  if (mapUpd) {
-    const dd = String(now.getDate()).padStart(2, '0');
-    const mo = String(now.getMonth() + 1).padStart(2, '0');
-    mapUpd.textContent = `Atualizado em: ${timeStr} · ${dd}/${mo}`;
-  }
 }
 
 let toastTimer;
